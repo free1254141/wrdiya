@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import EwanbotChatClient from '@/components/EwanbotChatClient';
-import { getAllAreas, getTopCompounds } from '@/lib/compounds-data';
+import { getAllAreas, getTopCompounds, getProjectLabel } from '@/lib/compounds-data';
 
 const SITE_URL = 'https://www.ewanbot.com';
 
@@ -112,7 +112,7 @@ export default function HomePage() {
           {topCompounds.map((c) => (
             <li key={c.slug}>
               <Link href={`/compounds/${encodeURIComponent(c.slug)}`}>
-                أسعار وأقساط كمبوند {c.name} — {c.location}
+                أسعار وأقساط {getProjectLabel(c.name)} — {c.location}
               </Link>
             </li>
           ))}

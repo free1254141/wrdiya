@@ -20,6 +20,8 @@ import {
   getRelatedCompoundsByLocation,
   findAreaForLocation,
   getCompoundMetrics,
+  getProjectLabel,
+  getProjectPrefix,
 } from '@/lib/compounds-data';
 import LocationScoreCard from '@/components/LocationScoreCard';
 
@@ -45,14 +47,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     };
   }
 
+  const label = getProjectLabel(compound.name);
   const metrics = getCompoundMetrics(compound);
   const minPriceMillion = (compound.min_price / 1_000_000).toFixed(2);
   const avgPpsText =
     metrics.avgPricePerSqm > 0
       ? `متوسط سعر المتر ${metrics.avgPricePerSqm.toLocaleString('ar-EG')} ج.م`
       : '';
-  const title = `أسعار كمبوند ${compound.name} ${compound.location} 2026 (مقدم ${compound.min_down_payment_pct}% وتقسيط ${compound.max_installment_years} سنوات)`;
-  const description = `تعرف على أسعار كمبوند ${compound.name} (${compound.location}) لعام 2026: تبدأ الأسعار من ${minPriceMillion} مليون ج.م${avgPpsText ? `، ${avgPpsText}` : ''}، بمقدم ${compound.min_down_payment_pct}% وتقسيط حتى ${compound.max_installment_years} سنوات. شاهد المخطط الرئيسي ومساحات الوحدات وأنظمة السداد بدون مكالمات سيلز.`;
+  const title = `أسعار ${label} ${compound.location} 2026 (مقدم ${compound.min_down_payment_pct}% وتقسيط ${compound.max_installment_years} سنوات)`;
+  const description = `تعرف على أسعار ${label} في ${compound.location} لعام 2026: تبدأ الأسعار من ${minPriceMillion} مليون ج.م${avgPpsText ? `، ${avgPpsText}` : ''}، بمقدم ${compound.min_down_payment_pct}% وتقسيط حتى ${compound.max_installment_years} سنوات. شاهد المخطط الرئيسي ومساحات الوحدات وأنظمة السداد بدون مكالمات سيلز.`;
   const canonicalUrl = `${SITE_URL}/compounds/${encodeURIComponent(compound.slug)}`;
   const ogImage = compound.images?.[0] || `${SITE_URL}/og-image.png`;
 
@@ -83,7 +86,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
           url: ogImage,
           width: 1200,
           height: 630,
-          alt: `كمبوند ${compound.name} - ${compound.location}`,
+          alt: `${label} - ${compound.location}`,
         },
       ],
     },
@@ -104,6 +107,8 @@ export default async function SingleCompoundPage({ params }: Props) {
     notFound();
   }
 
+  const label = getProjectLabel(compound.name);
+  const prefix = getProjectPrefix(compound.name);
   const related = getRelatedCompoundsByLocation(compound, 6);
   const parentArea = findAreaForLocation(compound.location);
   const metrics = getCompoundMetrics(compound);
@@ -120,7 +125,7 @@ export default async function SingleCompoundPage({ params }: Props) {
     (n / 1_000_000).toLocaleString('ar-EG', { maximumFractionDigits: 2 });
 
   const chatPrompt = encodeURIComponent(
-    `عايز أعرف كل تفاصيل كمبوند ${compound.name} في ${compound.location} وأسعاره وأقساطه المتاحة`
+    `عايز أعرف كل تفاصيل ${label} في ${compound.location} وأسعاره وأقساطه المتاحة`
   );
 
   const canonicalUrl = `${SITE_URL}/compounds/${encodeURIComponent(compound.slug)}`;
@@ -139,7 +144,7 @@ export default async function SingleCompoundPage({ params }: Props) {
           {
             '@type': 'ListItem',
             position: 4,
-            name: `كمبوند ${compound.name}`,
+            name: label,
             item: canonicalUrl,
           },
         ]
@@ -147,14 +152,14 @@ export default async function SingleCompoundPage({ params }: Props) {
           {
             '@type': 'ListItem',
             position: 3,
-            name: `كمبوند ${compound.name}`,
+            name: label,
             item: canonicalUrl,
           },
         ]),
   ];
 
-  const masterplanQuestion = `ما هي مساحات الوحدات والمخطط الرئيسي في كمبوند ${compound.name}؟`;
-  const masterplanAnswer = `يتضمن المخطط الرئيسي لكمبوند ${compound.name} في ${compound.location} وحدات متنوعة بمساحات تبدأ من ${compound.min_area_sqm} متر مربع وتصل إلى ${compound.max_area_sqm} متر مربع، بمتوسط سعر متر يبلغ حوالي ${fmt(metrics.avgPricePerSqm)} جنيه مصري.`;
+  const masterplanQuestion = `ما هي مساحات الوحدات والمخطط الرئيسي في ${label}؟`;
+  const masterplanAnswer = `يتضمن المخطط الرئيسي ل${label} في ${compound.location} وحدات متنوعة بمساحات تبدأ من ${compound.min_area_sqm} متر مربع وتصل إلى ${compound.max_area_sqm} متر مربع، بمتوسط سعر متر يبلغ حوالي ${fmt(metrics.avgPricePerSqm)} جنيه مصري.`;
 
   // Unified @graph Structured Data (BreadcrumbList + RealEstateListing/AggregateOffer + FAQPage)
   const compoundJsonLd = {
@@ -166,10 +171,10 @@ export default async function SingleCompoundPage({ params }: Props) {
       },
       {
         '@type': 'RealEstateListing',
-        name: `كمبوند ${compound.name} — ${compound.location}`,
+        name: `${label} — ${compound.location}`,
         url: canonicalUrl,
         image: compound.images?.[0] || `${SITE_URL}/og-image.png`,
-        description: `أسعار وجدول أقساط ومساحات كمبوند ${compound.name} في ${compound.location} لعام 2026.`,
+        description: `أسعار وجدول أقساط ومساحات ${label} في ${compound.location} لعام 2026.`,
         offers: {
           '@type': 'AggregateOffer',
           priceCurrency: 'EGP',
@@ -183,23 +188,23 @@ export default async function SingleCompoundPage({ params }: Props) {
         mainEntity: [
           {
             '@type': 'Question',
-            name: `ما هي أسعار كمبوند ${compound.name} لعام 2026؟`,
+            name: `ما هي أسعار ${label} لعام 2026؟`,
             acceptedAnswer: {
               '@type': 'Answer',
-              text: `تبدأ أسعار الوحدات في كمبوند ${compound.name} من حوالي ${fmtM(compound.min_price)} مليون جنيه مصري وتصل إلى ${fmtM(compound.max_price)} مليون جنيه مصري حسب نوع ومساحة الوحدة.`,
+              text: `تبدأ أسعار الوحدات في ${label} من حوالي ${fmtM(compound.min_price)} مليون جنيه مصري وتصل إلى ${fmtM(compound.max_price)} مليون جنيه مصري حسب نوع ومساحة الوحدة.`,
             },
           },
           {
             '@type': 'Question',
-            name: `ما هو أقل مقدم لشراء وحدة في كمبوند ${compound.name}؟`,
+            name: `ما هو أقل مقدم لشراء وحدة في ${label}؟`,
             acceptedAnswer: {
               '@type': 'Answer',
-              text: `أقل نسبة مقدم تعاقد في كمبوند ${compound.name} هي ${compound.min_down_payment_pct}%، مع فترات سداد ميسرة تصل إلى ${compound.max_installment_years} سنوات.`,
+              text: `أقل نسبة مقدم تعاقد في ${label} هي ${compound.min_down_payment_pct}%، مع فترات سداد ميسرة تصل إلى ${compound.max_installment_years} سنوات.`,
             },
           },
           {
             '@type': 'Question',
-            name: `كيف أحسب القسط الشهري لكمبوند ${compound.name} بدون مكالمات سيلز؟`,
+            name: `كيف أحسب القسط الشهري ل${label} بدون مكالمات سيلز؟`,
             acceptedAnswer: {
               '@type': 'Answer',
               text: `يمكنك استخدام مستشارك العقاري الذكي عبر منصة إيوان بوت (Ewanbot) للحصول على الحسبة الدقيقة والمقارنات الفورية بدون الحاجة لترك رقم هاتفك.`,
@@ -270,7 +275,7 @@ export default async function SingleCompoundPage({ params }: Props) {
             </div>
 
             <h1 className="text-2xl sm:text-4xl font-black text-white leading-tight mb-2">
-              أسعار وجدول أقساط كمبوند <span className="text-amber-400">{compound.name}</span> 2026
+              أسعار وجدول أقساط {prefix}<span className="text-amber-400">{compound.name}</span> 2026
             </h1>
 
             <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-zinc-400">
@@ -330,7 +335,7 @@ export default async function SingleCompoundPage({ params }: Props) {
               </div>
 
               <h2 className="text-xl sm:text-3xl font-black text-white mb-3">
-                احسب قسطك الشهري بدقة وقارن الوحدات المتاحة فوراً في كمبوند {compound.name}
+                احسب قسطك الشهري بدقة وقارن الوحدات المتاحة فوراً في {label}
               </h2>
 
               <p className="text-xs sm:text-sm text-zinc-300 max-w-2xl mx-auto mb-6 leading-relaxed">
@@ -365,7 +370,7 @@ export default async function SingleCompoundPage({ params }: Props) {
           <section className="mb-10 rounded-2xl border border-zinc-800 bg-zinc-900/65 p-5 sm:p-6">
             <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2 mb-4">
               <Layers className="h-4 w-4 text-amber-400" />
-              <span>المخطط الرئيسي (Masterplan) ومساحات وأنظمة سداد كمبوند {compound.name}</span>
+              <span>المخطط الرئيسي (Masterplan) ومساحات وأنظمة سداد {label}</span>
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs sm:text-sm">
@@ -405,7 +410,7 @@ export default async function SingleCompoundPage({ params }: Props) {
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
                   <Building2 className="h-4 w-4 text-amber-400" />
-                  <span>نماذج من الوحدات المتاحة في كمبوند {compound.name}</span>
+                  <span>نماذج من الوحدات المتاحة في {label}</span>
                 </h3>
                 <span className="text-xs text-zinc-400">أسعار رسمية محدثة</span>
               </div>
@@ -442,7 +447,7 @@ export default async function SingleCompoundPage({ params }: Props) {
                           </td>
                           <td className="py-3 px-4 text-center whitespace-nowrap">
                             <Link
-                              href={`/?chat=${encodeURIComponent(`عايز أعرف تفاصيل الوحدة رقم ${idx + 1} في كمبوند ${compound.name} بمساحة ${u.area_sqm}م`)}`}
+                              href={`/?chat=${encodeURIComponent(`عايز أعرف تفاصيل الوحدة رقم ${idx + 1} في ${label} بمساحة ${u.area_sqm}م`)}`}
                               rel="nofollow"
                               className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500 text-amber-400 hover:text-black font-bold text-xs transition"
                             >
@@ -463,22 +468,22 @@ export default async function SingleCompoundPage({ params }: Props) {
           <div className="mb-12 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6">
             <h3 className="text-base sm:text-lg font-bold text-white mb-4 flex items-center gap-2">
               <HelpCircle className="h-4 w-4 text-amber-400" />
-              <span>الأسئلة الشائعة حول كمبوند {compound.name}</span>
+              <span>الأسئلة الشائعة حول {label}</span>
             </h3>
 
             <div className="space-y-4 text-xs sm:text-sm">
               <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80">
                 <h4 className="font-bold text-amber-300 mb-1">
-                  ما هي أسعار كمبوند {compound.name} لعام 2026؟
+                  ما هي أسعار {label} لعام 2026؟
                 </h4>
                 <p className="text-zinc-400 leading-relaxed">
-                  تبدأ أسعار الوحدات في كمبوند {compound.name} من حوالي {fmtM(compound.min_price)} مليون جنيه وتصل إلى {fmtM(compound.max_price)} مليون جنيه مصري حسب نوع ومساحة الوحدة وطريقة السداد.
+                  تبدأ أسعار الوحدات في {label} من حوالي {fmtM(compound.min_price)} مليون جنيه وتصل إلى {fmtM(compound.max_price)} مليون جنيه مصري حسب نوع ومساحة الوحدة وطريقة السداد.
                 </p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80">
                 <h4 className="font-bold text-amber-300 mb-1">
-                  ما هو أقل مقدم لشراء شقة في كمبوند {compound.name}؟
+                  ما هو أقل مقدم لشراء وحدة في {label}؟
                 </h4>
                 <p className="text-zinc-400 leading-relaxed">
                   أقل مقدم تعاقد متاح هو {compound.min_down_payment_pct}%، مع فترات سداد مريحة تصل إلى {compound.max_installment_years} سنوات بأقساط شهرية متساوية.
@@ -487,7 +492,7 @@ export default async function SingleCompoundPage({ params }: Props) {
 
               <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-zinc-800/80">
                 <h4 className="font-bold text-amber-300 mb-1">
-                  هل يتطلب معرفة أسعار الكمبوند إدخال رقم هاتفي؟
+                  هل يتطلب معرفة أسعار {label} إدخال رقم هاتفي؟
                 </h4>
                 <p className="text-zinc-400 leading-relaxed">
                   لا إطلاقاً، منصة إيوان بوت (Ewanbot) تتيح لك المقارنة والحساب الفوري مجاناً وبدون أي تسجيل رقم هاتف للحفاظ على خصوصيتك ومنع الإزعاج.
@@ -510,7 +515,7 @@ export default async function SingleCompoundPage({ params }: Props) {
             <div>
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-sm sm:text-base font-bold text-zinc-300">
-                  كمبوندات قريبة ومقارنات مقترحة في {compound.location}
+                  مشاريع قريبة ومقارنات مقترحة في {compound.location}
                 </h3>
                 {parentArea && (
                   <Link
@@ -529,7 +534,7 @@ export default async function SingleCompoundPage({ params }: Props) {
                   >
                     <Link href={`/compounds/${encodeURIComponent(rc.slug)}`} className="block">
                       <span className="font-bold text-white block truncate mb-0.5 hover:text-amber-400 transition">
-                        كمبوند {rc.name}
+                        {getProjectLabel(rc.name)}
                       </span>
                       <span className="text-[11px] text-zinc-400 block truncate mb-1">
                         {rc.location}

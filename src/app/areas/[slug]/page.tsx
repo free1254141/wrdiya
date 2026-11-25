@@ -18,6 +18,7 @@ import {
   getAllAreas,
   getAreaBySlug,
   getCompoundMetrics,
+  getProjectLabel,
 } from '@/lib/compounds-data';
 import SubpageSidebarShell from '@/components/SubpageSidebarShell';
 
@@ -122,7 +123,7 @@ export default async function AreaLandingPage({ params }: Props) {
           itemListElement: area.compounds.slice(0, 30).map((c, idx) => ({
             '@type': 'ListItem',
             position: idx + 1,
-            name: `كمبوند ${c.name}`,
+            name: getProjectLabel(c.name),
             url: `${SITE_URL}/compounds/${encodeURIComponent(c.slug)}`,
           })),
         },
@@ -306,7 +307,7 @@ export default async function AreaLandingPage({ params }: Props) {
                       <div className="flex items-start justify-between gap-2 mb-2.5">
                         <div className="min-w-0">
                           <h3 className="font-bold text-sm text-white group-hover:text-amber-400 transition truncate">
-                            كمبوند {c.name}
+                            {getProjectLabel(c.name)}
                           </h3>
                           <div className="flex items-center gap-1 text-xs text-zinc-400 mt-0.5">
                             <MapPin className="h-3 w-3 text-amber-500/70 shrink-0" />

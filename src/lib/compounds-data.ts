@@ -43,6 +43,20 @@ export function cleanLocationName(raw?: string | null): string {
   return loc;
 }
 
+const COMMERCIAL_KEYWORDS = ['مول', 'تاور', 'تاورز', 'بلازا', 'بيزنس', 'هب', 'سنتر', 'ميديكال', 'مكاتب', 'بزنس'];
+const ALREADY_PREFIXED = ['كمبوند', 'كمباوند', 'قرية', 'منتجع'];
+
+export function getProjectPrefix(name: string): string {
+  const n = (name || '').trim();
+  if (ALREADY_PREFIXED.some((k) => n.startsWith(k))) return '';
+  if (COMMERCIAL_KEYWORDS.some((k) => n.includes(k))) return 'مشروع ';
+  return 'كمبوند ';
+}
+
+export function getProjectLabel(name: string): string {
+  return `${getProjectPrefix(name)}${(name || '').trim()}`;
+}
+
 const allCompounds: CompoundSEOData[] = (compoundsRaw as CompoundSEOData[]).map((c) => ({
   ...c,
   location: cleanLocationName(c.location),

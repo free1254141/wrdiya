@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Metadata } from 'next';
 import { Building2, ArrowLeft, ShieldCheck, Sparkles, Calculator, MapPin, Scale } from 'lucide-react';
-import { getAllCompounds, getAllAreas } from '@/lib/compounds-data';
+import { getAllCompounds, getAllAreas, getProjectLabel } from '@/lib/compounds-data';
 import SubpageSidebarShell from '@/components/SubpageSidebarShell';
 
 const SITE_URL = 'https://www.ewanbot.com';
@@ -69,7 +69,7 @@ export default function CompoundsIndexPage() {
           itemListElement: featured.slice(0, 30).map((c, idx) => ({
             '@type': 'ListItem',
             position: idx + 1,
-            name: `كمبوند ${c.name}`,
+            name: getProjectLabel(c.name),
             url: `${SITE_URL}/compounds/${encodeURIComponent(c.slug)}`,
           })),
         },
@@ -214,7 +214,7 @@ export default function CompoundsIndexPage() {
                 <div className="flex items-start justify-between gap-2 mb-3">
                   <div className="min-w-0">
                     <h3 className="font-bold text-sm text-white group-hover:text-amber-400 transition truncate">
-                      كمبوند {c.name}
+                      {getProjectLabel(c.name)}
                     </h3>
                     <div className="flex items-center gap-1.5 text-xs text-zinc-400 mt-0.5">
                       <MapPin className="h-3 w-3 text-amber-500/70 shrink-0" />
@@ -262,7 +262,7 @@ export default function CompoundsIndexPage() {
                     href={`/compounds/${encodeURIComponent(c.slug)}`}
                     className="flex items-center justify-between gap-2 rounded-xl border border-zinc-800/70 bg-zinc-950/60 hover:border-amber-500/40 hover:text-amber-400 px-3 py-2 transition"
                   >
-                    <span className="font-semibold text-zinc-200 truncate">كمبوند {c.name}</span>
+                    <span className="font-semibold text-zinc-200 truncate">{getProjectLabel(c.name)}</span>
                     <span className="text-[10px] text-zinc-500 shrink-0 truncate max-w-[95px]">
                       {c.location}
                     </span>

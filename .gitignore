@@ -52,3 +52,7 @@ next-env.d.ts
 
 # Telegram cached chat ID
 .telegram_chat_id.json
+
+# Google Search Console service account keys
+gsc-service-account.json
+*service-account*.json

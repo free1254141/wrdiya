@@ -17,6 +17,7 @@ import {
   Sparkles,
   Menu,
   X,
+  MapPin,
 } from 'lucide-react';
 
 interface StoredSession {
@@ -32,6 +33,15 @@ const NAV_ITEMS = [
   { href: '/market-index', label: 'مؤشر السوق والإفصاحات', Icon: TrendingUp },
   { href: '/partners', label: 'بوابة الشركات والويدجت', Icon: Briefcase },
   { href: '/pricing', label: 'الباقات والأسعار', Icon: Zap },
+];
+
+const TOP_AREAS = [
+  { href: '/areas/new-cairo', label: 'التجمع الخامس والقاهرة الجديدة' },
+  { href: '/areas/sheikh-zayed', label: 'الشيخ زايد' },
+  { href: '/areas/october', label: '6 أكتوبر' },
+  { href: '/areas/new-capital', label: 'العاصمة الإدارية' },
+  { href: '/areas/north-coast', label: 'الساحل الشمالي' },
+  { href: '/areas/mostakbal-city', label: 'المستقبل سيتي' },
 ];
 
 export default function SubpageSidebarShell({
@@ -141,6 +151,37 @@ export default function SubpageSidebarShell({
                   }`}
                 >
                   <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      active ? 'text-amber-400' : 'text-zinc-400'
+                    }`}
+                  />
+                  <span className="truncate">{label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Top Real Estate Areas (Internal Linking for SEO) */}
+        <div>
+          <div className="px-2 mb-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+            أهم المناطق العقارية
+          </div>
+          <nav aria-label="أهم المناطق" className="space-y-1">
+            {TOP_AREAS.map(({ href, label }) => {
+              const active = isActive(href);
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  onClick={onCloseMobile}
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                    active
+                      ? 'bg-amber-500/15 text-amber-300 border border-amber-500/35'
+                      : 'text-zinc-300 hover:bg-zinc-900 hover:text-white border border-transparent'
+                  }`}
+                >
+                  <MapPin
                     className={`h-4 w-4 shrink-0 ${
                       active ? 'text-amber-400' : 'text-zinc-400'
                     }`}
