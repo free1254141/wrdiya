@@ -732,6 +732,12 @@ export async function executePropertySearch(args: SearchPropertiesArgs): Promise
     results = results.filter(p => p.total_price <= args.max_price!);
   }
 
+  // Tell the model honestly when the stated budget filtered everything out
+  let budgetNote: string | undefined;
+  if (args.max_price && results.length === 0) {
+    budgetNote = `لا توجد وحدات ضمن الحد الأقصى للميزانية (${args.max_price.toLocaleString()} جنيه) بعد تطبيق باقي فلاتر البحث. أبلغ العميل بأمانة بعدم توفر وحدات ضمن ميزانيته بهذه المواصفات، واقترح عليه بدائل: رفع الميزانية، توسيع نطاق المناطق، أو استخدام المبلغ كمقدم لوحدة أرقى بالتقسيط.`;
+  }
+
   // 6. Target Price Filtering & Proximity Sorting
   if (args.target_price && args.target_price > 0) {
     const target = args.target_price;
@@ -741,7 +747,16 @@ export async function executePropertySearch(args: SearchPropertiesArgs): Promise
       results = tightBand;
     } else {
       const wideBand = results.filter(p => p.total_price >= target * 0.60 && p.total_price <= target * 1.40);
-      results = wideBand.length > 0 ? wideBand : results.slice(0, 6);
+      if (wideBand.length > 0) {
+        results = wideBand;
+      } else {
+        results = results.slice(0, 6);
+        // Every remaining unit is far from the stated budget — say so explicitly
+        // so the model does not present over-budget units as a match.
+        if (!budgetNote) {
+          budgetNote = `تنبيه: لا توجد وحدات قريبة من الميزانية المستهدفة (${target.toLocaleString()} جنيه). الوحدات المعروضة أقرب ما هو متاح لكنها تخرج عن الميزانية (أرخصها ${results.length ? results[results.length - 1].total_price.toLocaleString() : '0'} جنيه تقريباً). وضّح ذلك للعميل بصراحة بدل تقديمها كمطابقة للميزانية.`;
+        }
+      }
     }
   }
 
@@ -785,6 +800,7 @@ export async function executePropertySearch(args: SearchPropertiesArgs): Promise
     all_matches: searchMatches,
     offset,
     properties: finalProperties,
+    message: budgetNote,
     filtersApplied: {
       unit_type: args.unit_type,
       location: args.location,

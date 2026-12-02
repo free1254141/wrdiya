@@ -9,8 +9,10 @@
  *    or list/update apartments/villas/lands for sale with full sale circumstances (ظروف البيع).
  */
 
-import { Property, SellerFormPrefill, SessionContext } from '@/lib/types';
-import { getAllCachedProperties } from './real-estate-engine';
+import { Property, SellerFormPrefill, SessionContext, SupportedLocale } from '@/lib/types';
+import { getAllCachedProperties, formatGroundedBrokerResponse } from './real-estate-engine';
+import { guardReply, type GuardResult } from './ai/output-guard';
+import compoundsRaw from './data/compounds.json';
 import {
   AGENTIC_TOOLS_SCHEMA,
   executePropertySearch,
@@ -131,6 +133,9 @@ const SYSTEM_PROMPT = `أنت "إيوان بوت" (Ewanbot) — مستشارك �
 6. **تفعيل التنبيهات الذكية وقائمة الانتظار (Wishlist & Alerts):**
    - عندما تبحث للعميل عن مدينة أو مواصفات غير متوفرة حالياً (مثل مدينة السادات)، أو عندما يسأل عن وحدات قادمة: اعرض عليه بوضوح ولطف: *"تحب تسيبلي رقم هاتفك (أو واتساب) وإيميلك، وأول ما تنزل وحدة مطابقة لطلبك وميزانيتك في [المدينة] هبعتلك إشعار فوري على الواتساب والإيميل قبل أي حد؟"*
    - بمجرد أن يوافق العميل أو يكتب هاتفه أو إيميله، استدعِ أداة "subscribe_property_alert" فوراً لتسجيل طلبه وتفعيل تنبيهاته، وأكد له أن طلبه تم توثيقه وسيصله التنبيه فوراً.
+7. **الأسئلة عن كمبوند أو مشروع بالاسم (إلزامي):**
+   - إذا ذكر العميل اسم كمبوند أو مشروع محدد (مثل بادية، ماونتن فيو، زد، ميفيدا، البوسكو، مدينتي، جاليريا) في أي سؤال عن رأيك فيه أو أسعاره أو مدى ملاءمته للاستثمار: استدعِ أداة "search_properties" فوراً بـ query=اسم المشروع لجلب وحداته وأسعاره الفعلية من قاعدة البيانات (سعر المتر، المقدم، التقسيط)، واستند إليها حصرياً في إجابتك.
+   - لا تستخدم "search_real_estate_news" كبديل عن بيانات المشروع — الأخبار للأسئلة العامة عن السوق فقط (فائدة البنك المركزي، طروحات الأراضي، أخبار المطورين).
 5. **فلتر البحث المكاني الصارم (Strict Location):**
    - إذا طلب العميل مدينة معينة وكانت النتائج فارغة، لا تعرض وحدات من مدن أخرى غير مطابقة، بل اذكر له بأمانة عدم وجود وحدات حالياً في تلك المدينة واقترح أقرب 3 بدائل جغرافية وسعرية.
 6. **أدوات وصفحات إيوان بوت التفاعلية على الموقع (وجّه العميل لها بالرابط المباشر عند الحاجة):**
@@ -143,7 +148,7 @@ const SYSTEM_PROMPT = `أنت "إيوان بوت" (Ewanbot) — مستشارك �
 
 function compactHistory(
   history: Array<{ role: 'user' | 'assistant' | 'system'; content: string }>
-): Array<{ role: 'user' | 'assistant'; content: string }> {
+): Array<{ role: 'user' | 'assistant' | 'system'; content: string }> {
   return history
     .filter(m => m && typeof m.content === 'string' && m.content.trim())
     .slice(-HISTORY_TURNS)
@@ -151,6 +156,48 @@ function compactHistory(
       role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const),
       content: m.content.length > HISTORY_CHARS ? m.content.slice(0, HISTORY_CHARS) + '…' : m.content,
     }));
+}
+
+/**
+ * Full dictionary of real compound/project names (static SEO data + live
+ * database inventory). Used by the output guard to detect drafts that name a
+ * real project without any tool data backing it in the current turn.
+ */
+let knownCompoundNamesCache: string[] | null = null;
+async function getKnownCompoundNames(): Promise<string[]> {
+  if (knownCompoundNamesCache) return knownCompoundNamesCache;
+  const staticNames = (compoundsRaw as Array<{ name?: string }>).map((c) => c.name || '');
+  let dbNames: string[] = [];
+  try {
+    const props = await getAllCachedProperties();
+    dbNames = props.map((p) => p.compound?.name || '');
+  } catch {
+    // static dictionary still guards on its own
+  }
+  knownCompoundNamesCache = Array.from(new Set([...staticNames, ...dbNames].filter(Boolean)));
+  return knownCompoundNamesCache;
+}
+
+/**
+ * Build the single bounded repair-round system note from the guard verdict:
+ * lists the exact violations and the grounded data digest so the model can
+ * rewrite against the evidence instead of guessing.
+ */
+function buildGroundingRepairNote(guardResult: GuardResult): string {
+  const violationLines = guardResult.violations.map((v) => `- [${v.type}] ${v.detail}`).join('\n');
+  return `[فحص التأريض الحتمي رفض مسودتك — أعد كتابة الرد الآن]
+المخالفات المكتشفة:
+${violationLines}
+
+البيانات المؤرّضة المتاحة فعلياً من أدوات هذه الجولة:
+${guardResult.groundTruthDigest}
+
+قواعد إلزامية لإعادة الكتابة:
+1. كل رقم تكتبه يجب أن يكون موجوداً حرفياً في البيانات المؤرّضة أعلاه (أو مشتقاً منها حسابياً: سعر المتر، نسبة المقدم).
+2. صحّح الأرقام المخالفة أو احذفها — ولا تخترع رقماً بديلاً أبداً.
+3. إذا ذكرت مشروعاً/كمبونداً بالاسم ولم تُرجع الأدوات بياناته، فإما استدعِ search_properties باسمه أولاً أو صرّح للعميل بأن بيانات هذا المشروع غير متوفرة في قاعدة البيانات حالياً.
+4. إذا كانت الوحدات المعروضة تتجاوز ميزانية العميل فاذكر ذلك بوضوح بدل وصفها بالمطابقة، واقترح البدائل الموجودة فعلاً ضمن ميزانيته.
+5. احتفظ بكل الحقائق الصحيحة والموقف الودي من مسودتك الأصلية، ولا تضف اسماً أو رقماً جديداً من خارج البيانات.`;
 }
 
 export interface DeepSeekApiCallResult {
@@ -204,6 +251,7 @@ export async function runDeepSeekAgenticChat(
   const isAr = locale === 'ar';
   const ownerId = options.ownerId || 'guest_seller';
   const myListings = options.myListings || [];
+  knownCompoundNamesCache = await getKnownCompoundNames();
   let pendingImages = [
     ...(context.pending_images || []),
     ...(options.attachedImages || []),
@@ -243,6 +291,11 @@ export async function runDeepSeekAgenticChat(
   let sellerUpdated = false;
   let openSellerModal = false;
   let sellerPrefill: SellerFormPrefill | null = context.seller_prefill || null;
+  let repairRoundsUsed = 0;
+  // Every tool output of this turn — the ground truth the output guard
+  // verifies the model's draft against before publication.
+  const turnPayloads: unknown[] = [];
+  let guardRejected = false;
 
   // Cumulative token and cost telemetry for admin auditing
   let totalPromptTokens = 0;
@@ -274,7 +327,33 @@ export async function runDeepSeekAgenticChat(
 
       const calls: any[] = allowTools ? assistant.tool_calls || [] : [];
       if (!calls.length) {
-        finalContent = assistant.content || '';
+        // Deterministic grounding gate: the draft is published only if every
+        // number/claim it makes exists in this turn's actual tool payloads.
+        const guardResult = guardReply({
+          draft: assistant.content || '',
+          payloads: [...turnPayloads, ...searchCards, ...detailCards, ...allMatches],
+          cards: [...searchCards, ...detailCards],
+          searchArgs: lastSearchArgs,
+          knownCompoundNames: knownCompoundNamesCache,
+        });
+        if (guardResult.ok) {
+          finalContent = assistant.content || '';
+          guardRejected = false;
+          break;
+        }
+        guardRejected = true;
+        console.warn('[DeepSeek Agentic] Output guard rejected draft:', guardResult.violations);
+        // One bounded repair round, fed with the violations and the grounded
+        // data digest (stokscan output-guard contract: repair, don't re-prompt).
+        if (allowTools && repairRoundsUsed < 1) {
+          repairRoundsUsed++;
+          messages.push(assistant);
+          messages.push({ role: 'system', content: buildGroundingRepairNote(guardResult) });
+          continue;
+        }
+        // Repair budget exhausted — the deterministic engine downstream answers
+        // strictly from real data instead of publishing an ungrounded draft.
+        finalContent = '';
         break;
       }
 
@@ -476,6 +555,7 @@ export async function runDeepSeekAgenticChat(
           } else {
             output = { error: `Tool ${fnName} not recognized` };
           }
+          turnPayloads.push(output);
 
           return { role: 'tool', tool_call_id: tc.id, content: JSON.stringify(output) };
         })
@@ -485,6 +565,29 @@ export async function runDeepSeekAgenticChat(
   } catch (error) {
     console.error('[DeepSeek Agentic] Invocation error:', error);
     if (!searchCards.length && !detailCards.length && !openSellerModal) return null;
+  }
+
+  // If the guard rejected the draft and its repair round, never publish a dry
+  // apology: build the reply deterministically from the actual tool data.
+  if (!finalContent && guardRejected) {
+    const groundedCards = allMatches.length > 0 ? allMatches : [...searchCards, ...detailCards];
+    if (groundedCards.length > 0) {
+      const grounded = formatGroundedBrokerResponse(
+        userPrompt,
+        { intent: 'search', filter: {}, rawQuery: userPrompt },
+        groundedCards,
+        groundedCards,
+        (['ar', 'en', 'tr', 'ru', 'de', 'fr', 'es'].includes(locale) ? locale : 'ar') as SupportedLocale
+      );
+      finalContent = grounded.content;
+      guardRejected = false; // grounded by construction (template over real data)
+    }
+  }
+
+  if (!finalContent && !searchCards.length && !detailCards.length && !openSellerModal && guardRejected) {
+    // No data at all to ground a reply on — hand over to the route's
+    // deterministic engine (real featured inventory + transparent wording).
+    return null;
   }
 
   const searched = lastSearchArgs !== null;

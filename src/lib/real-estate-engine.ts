@@ -115,7 +115,12 @@ export function analyzeUserQuery(query: string): QueryAnalysis {
   }
 
   if (extractedPrice) {
-    if (q.includes('اقل من') || q.includes('أقل من') || q.includes('بحد اقصى') || q.includes('بحد أقصى') || q.includes('under') || q.includes('max')) {
+    if (
+      q.includes('في حدود') || q.includes('بحدود') || q.includes('ميزانية') || q.includes('ميزانيتي') ||
+      q.includes('اقل من') || q.includes('أقل من') || q.includes('بحد اقصى') || q.includes('بحد أقصى') ||
+      q.includes('الحد الأقصى') || q.includes('الحد الاقصى') ||
+      q.includes('under') || q.includes('max')
+    ) {
       filter.max_price = extractedPrice;
       filter.target_price = extractedPrice;
     } else if (q.includes('اكثر من') || q.includes('أكثر من')) {
